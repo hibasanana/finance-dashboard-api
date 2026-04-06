@@ -1,0 +1,716 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>finledger</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=Syne:wght@700;800&display=swap" rel="stylesheet"/>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#080c10;--bg1:#0d1117;--bg2:#161b22;--border:#21262d;--border2:#30363d;
+  --text:#e6edf3;--muted:#7d8590;
+  --blue:#38bdf8;--green:#34d399;--red:#f87171;--orange:#fb923c;--purple:#818cf8;
+  --mono:'DM Mono',monospace;--display:'Syne',sans-serif;
+}
+html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--mono);font-size:13px}
+::-webkit-scrollbar{width:4px;height:4px}
+::-webkit-scrollbar-thumb{background:var(--border2);border-radius:2px}
+
+/* App shell */
+#app{display:grid;grid-template-columns:220px 1fr;grid-template-rows:48px 1fr;height:100vh}
+#topbar{grid-column:1/-1;display:flex;align-items:center;gap:14px;padding:0 20px;background:var(--bg1);border-bottom:1px solid var(--border);z-index:10}
+#sidebar{background:var(--bg1);border-right:1px solid var(--border);padding:12px 0 60px;overflow-y:auto;position:relative}
+#main{overflow-y:auto;padding:24px;background:var(--bg)}
+
+/* Hidden by default */
+.view{display:none}.view.active{display:block}
+.modal-overlay{display:none;position:fixed;inset:0;background:#000c;align-items:center;justify-content:center;z-index:100;padding:20px}
+.modal-overlay.open{display:flex}
+
+/* Topbar */
+.logo{font-family:var(--display);font-weight:800;font-size:17px;letter-spacing:-.5px}
+.logo span{color:var(--blue)}
+.sep{width:1px;height:18px;background:var(--border)}
+.tbar-right{margin-left:auto;display:flex;align-items:center;gap:12px}
+.badge{font-size:10px;padding:2px 8px;border-radius:2px;letter-spacing:.5px;text-transform:uppercase;font-weight:500}
+.badge-ADMIN{background:#f9731622;color:var(--orange);border:1px solid #f9731640}
+.badge-ANALYST{background:#38bdf822;color:var(--blue);border:1px solid #38bdf840}
+.badge-VIEWER{background:#a3e63522;color:#a3e635;border:1px solid #a3e63540}
+.user-chip{display:flex;align-items:center;gap:8px;padding:4px 12px;background:var(--bg2);border:1px solid var(--border);border-radius:4px;cursor:pointer}
+.user-chip:hover{border-color:var(--border2)}
+.clock{color:var(--muted);font-size:12px}
+
+/* Sidebar */
+.nav-section{padding:6px 14px;font-size:10px;color:var(--muted);letter-spacing:1px;text-transform:uppercase;margin-top:10px}
+.nav-item{display:flex;align-items:center;gap:10px;padding:9px 18px;cursor:pointer;color:var(--muted);border-left:2px solid transparent;font-size:12px;user-select:none}
+.nav-item:hover{color:var(--text);background:var(--bg2)}
+.nav-item.active{color:var(--blue);border-left-color:var(--blue);background:#38bdf808}
+.sidebar-footer{position:absolute;bottom:0;left:0;right:0;padding:12px 16px;border-top:1px solid var(--border);background:var(--bg1)}
+
+/* Cards */
+.card{background:var(--bg1);border:1px solid var(--border);border-radius:4px;overflow:hidden;margin-bottom:16px}
+.card-header{padding:14px 16px;border-bottom:1px solid var(--border);font-size:10px;color:var(--muted);letter-spacing:.8px;text-transform:uppercase;display:flex;align-items:center;justify-content:space-between}
+.card-body{padding:16px}
+
+/* Grid */
+.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px}
+.grid21{display:grid;grid-template-columns:2fr 1fr;gap:12px;margin-bottom:16px}
+@media(max-width:1200px){.grid4{grid-template-columns:repeat(2,1fr)}.grid21{grid-template-columns:1fr}}
+
+/* Stat cards */
+.stat{background:var(--bg1);border:1px solid var(--border);border-radius:4px;padding:18px}
+.stat-label{font-size:10px;color:var(--muted);letter-spacing:.8px;text-transform:uppercase;margin-bottom:10px}
+.stat-value{font-family:var(--display);font-size:24px;font-weight:700;letter-spacing:-1px;line-height:1}
+.stat-sub{font-size:11px;color:var(--muted);margin-top:6px}
+.stat-bar{height:2px;background:var(--border);border-radius:1px;margin-top:14px}
+.stat-bar-fill{height:100%;border-radius:1px;transition:width .8s ease}
+
+/* Table */
+.tbl-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse}
+thead tr{border-bottom:1px solid var(--border)}
+th{padding:9px 14px;text-align:left;font-size:10px;color:var(--muted);letter-spacing:.8px;text-transform:uppercase;font-weight:500;white-space:nowrap}
+td{padding:11px 14px;border-bottom:1px solid var(--border);font-size:12px;white-space:nowrap}
+tr:last-child td{border-bottom:none}
+tr:hover td{background:var(--bg2)}
+.tr{text-align:right}
+
+/* Pills */
+.pill{display:inline-block;font-size:10px;padding:2px 7px;border-radius:2px;letter-spacing:.4px}
+.pill-INCOME{background:#34d39914;color:var(--green);border:1px solid #34d39930}
+.pill-EXPENSE{background:#f8717114;color:var(--red);border:1px solid #f8717130}
+
+/* Form */
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.form-full{grid-column:1/-1}
+.field{display:flex;flex-direction:column;gap:5px}
+.field label{font-size:10px;color:var(--muted);letter-spacing:.8px;text-transform:uppercase}
+input,select,textarea{background:var(--bg2);border:1px solid var(--border);color:var(--text);font-family:var(--mono);font-size:12px;padding:8px 10px;border-radius:3px;outline:none;width:100%;transition:border-color .15s}
+input:focus,select:focus,textarea:focus{border-color:var(--blue)}
+input::placeholder{color:var(--muted)}
+select option{background:var(--bg2)}
+textarea{resize:vertical;min-height:70px}
+.err-msg{font-size:11px;color:var(--red);margin-top:3px}
+
+/* Buttons */
+.btn{display:inline-flex;align-items:center;gap:6px;padding:8px 15px;border:none;border-radius:3px;font-family:var(--mono);font-size:12px;cursor:pointer;font-weight:500;transition:all .15s}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.btn-primary{background:var(--blue);color:#000}
+.btn-primary:hover:not(:disabled){background:#7dd3fc}
+.btn-danger{background:#f8717114;color:var(--red);border:1px solid #f8717130}
+.btn-danger:hover:not(:disabled){background:#f8717128}
+.btn-ghost{background:transparent;color:var(--muted);border:1px solid var(--border)}
+.btn-ghost:hover:not(:disabled){color:var(--text);border-color:var(--border2)}
+.btn-sm{padding:4px 10px;font-size:11px}
+.btn-full{width:100%;justify-content:center}
+.btn-row{display:flex;gap:8px;margin-top:18px}
+
+/* Filters */
+.filters{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;margin-bottom:16px}
+.filters input,.filters select{width:auto}
+
+/* Pagination */
+.pager{display:flex;align-items:center;gap:6px;padding:12px 16px;border-top:1px solid var(--border)}
+.pager-info{color:var(--muted);font-size:11px;margin-right:auto}
+.pg{padding:4px 10px;background:var(--bg2);border:1px solid var(--border);color:var(--muted);border-radius:3px;cursor:pointer;font-family:var(--mono);font-size:11px}
+.pg:hover{color:var(--text)}
+.pg.active{background:var(--blue);color:#000;border-color:var(--blue)}
+.pg:disabled{opacity:.3;cursor:default}
+
+/* Modal */
+.modal{background:var(--bg1);border:1px solid var(--border2);border-radius:6px;width:100%;max-width:520px;max-height:90vh;overflow-y:auto}
+.modal-head{padding:16px 20px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between}
+.modal-title{font-family:var(--display);font-weight:700;font-size:15px}
+.modal-body{padding:20px}
+.modal-x{background:none;border:none;color:var(--muted);cursor:pointer;font-size:22px;line-height:1}
+.modal-x:hover{color:var(--text)}
+
+/* Login */
+.login-wrap{min-height:100vh;display:flex;align-items:center;justify-content:center;background:var(--bg);position:relative;overflow:hidden}
+.login-glow{position:absolute;inset:0;background:radial-gradient(ellipse 60% 40% at 50% 0%,#38bdf814,transparent 70%);pointer-events:none}
+.login-card{width:390px;background:var(--bg1);border:1px solid var(--border);border-radius:6px;padding:36px;position:relative;z-index:1}
+.login-logo{font-family:var(--display);font-weight:800;font-size:24px;letter-spacing:-.5px;margin-bottom:6px}
+.login-sub{color:var(--muted);font-size:12px;margin-bottom:28px}
+.login-fields{display:flex;flex-direction:column;gap:14px;margin-bottom:20px}
+.hints{margin-top:18px;padding-top:18px;border-top:1px solid var(--border)}
+.hint-title{font-size:10px;color:var(--muted);letter-spacing:.8px;text-transform:uppercase;margin-bottom:8px}
+.hint-row{display:flex;justify-content:space-between;align-items:center;padding:6px 10px;background:var(--bg2);border-radius:3px;margin-bottom:4px;font-size:11px;cursor:pointer;border:1px solid transparent}
+.hint-row:hover{border-color:var(--border)}
+
+/* Section */
+.section-title{font-family:var(--display);font-weight:700;font-size:20px;letter-spacing:-.5px;margin-bottom:18px;display:flex;align-items:center;gap:12px}
+.ml-auto{margin-left:auto}
+
+/* Misc */
+.empty{text-align:center;padding:48px;color:var(--muted);font-size:12px}
+.spinner{text-align:center;padding:48px;color:var(--muted)}
+.divider{height:1px;background:var(--border);margin:16px 0}
+.c-green{color:var(--green)}.c-red{color:var(--red)}.c-blue{color:var(--blue)}.c-orange{color:var(--orange)}.c-muted{color:var(--muted)}
+
+/* Toast */
+.toast{position:fixed;bottom:24px;right:24px;background:var(--bg2);border:1px solid var(--border2);border-radius:4px;padding:12px 16px;font-size:12px;z-index:300;max-width:300px;animation:tup .2s ease}
+.toast-success{border-left:3px solid var(--green)}
+.toast-error{border-left:3px solid var(--red)}
+@keyframes tup{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+/* Category bars */
+.cat-row{margin-bottom:11px}
+.cat-top{display:flex;justify-content:space-between;font-size:11px;margin-bottom:4px}
+.cat-track{height:3px;background:var(--border);border-radius:2px}
+.cat-fill{height:100%;border-radius:2px;transition:width .7s ease}
+
+/* Perm rows */
+.perm-row{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--border);font-size:12px}
+.perm-row:last-child{border-bottom:none}
+
+/* Chart bars (pure CSS) */
+.chart-wrap{display:flex;align-items:flex-end;gap:3px;height:160px;padding:8px 0}
+.chart-col{display:flex;flex-direction:column;align-items:center;gap:2px;flex:1}
+.chart-bars{display:flex;gap:2px;align-items:flex-end;height:140px}
+.bar{border-radius:2px 2px 0 0;min-height:2px;transition:height .6s ease;width:8px}
+.chart-label{font-size:9px;color:var(--muted);white-space:nowrap}
+
+/* Net line chart (SVG) */
+#net-svg{width:100%;height:120px}
+</style>
+</head>
+<body>
+
+<!-- LOGIN -->
+<div id="login-screen" class="login-wrap">
+  <div class="login-glow"></div>
+  <div class="login-card">
+    <div class="login-logo">fin<span style="color:var(--blue)">ledger</span></div>
+    <div class="login-sub">Finance dashboard · sign in to continue</div>
+    <div class="login-fields">
+      <div class="field"><label>Email</label><input id="l-email" type="email" placeholder="you@example.com"/></div>
+      <div class="field"><label>Password</label><input id="l-pass" type="password" placeholder="••••••••"/></div>
+      <div id="l-err" class="err-msg" style="display:none"></div>
+      <button class="btn btn-primary btn-full" id="l-btn" onclick="doLogin()">Sign in →</button>
+    </div>
+    <div class="hints">
+      <div class="hint-title">Quick access — click to fill</div>
+      <div class="hint-row" onclick="fillLogin('admin@example.com','admin123')"><span style="color:var(--muted)">admin@example.com</span><span class="badge badge-ADMIN">ADMIN</span></div>
+      <div class="hint-row" onclick="fillLogin('analyst@example.com','analyst123')"><span style="color:var(--muted)">analyst@example.com</span><span class="badge badge-ANALYST">ANALYST</span></div>
+      <div class="hint-row" onclick="fillLogin('viewer@example.com','viewer123')"><span style="color:var(--muted)">viewer@example.com</span><span class="badge badge-VIEWER">VIEWER</span></div>
+    </div>
+  </div>
+</div>
+
+<!-- APP SHELL -->
+<div id="app" style="display:none">
+  <header id="topbar">
+    <div class="logo">fin<span>ledger</span></div>
+    <div class="sep"></div>
+    <div style="font-size:11px;color:var(--muted)">Finance Dashboard</div>
+    <div class="tbar-right">
+      <span class="clock" id="clock">00:00:00</span>
+      <div class="user-chip" onclick="showView('settings')">
+        <span style="font-size:11px" id="hdr-name"></span>
+        <span class="badge" id="hdr-badge"></span>
+      </div>
+    </div>
+  </header>
+  <aside id="sidebar">
+    <div class="nav-section">Navigation</div>
+    <div class="nav-item" id="nav-dashboard" onclick="showView('dashboard')"><span style="width:16px;text-align:center">▦</span> Dashboard</div>
+    <div class="nav-item" id="nav-records" onclick="showView('records')"><span style="width:16px;text-align:center">≡</span> Records</div>
+    <div class="nav-item" id="nav-users" onclick="showView('users')"><span style="width:16px;text-align:center">◉</span> Users</div>
+    <div class="nav-item" id="nav-settings" onclick="showView('settings')"><span style="width:16px;text-align:center">⚙</span> Settings</div>
+    <div class="sidebar-footer">
+      <div style="font-size:10px;color:var(--muted);margin-bottom:3px">API</div>
+      <div style="font-size:11px;color:var(--blue)">localhost:3000</div>
+    </div>
+  </aside>
+  <main id="main">
+    <!-- DASHBOARD -->
+    <div class="view" id="view-dashboard">
+      <div class="section-title">Overview <span id="dash-year" style="font-size:12px;color:var(--muted);font-family:var(--mono);font-weight:400"></span></div>
+      <div class="grid4" id="kpi-row"></div>
+      <div class="grid21">
+        <div class="card">
+          <div class="card-header">Monthly Income vs Expenses</div>
+          <div class="card-body" style="padding-top:8px">
+            <div class="chart-wrap" id="monthly-chart"></div>
+            <div style="display:flex;gap:16px;margin-top:4px;font-size:10px;color:var(--muted)">
+              <span><span style="color:var(--green)">■</span> Income</span>
+              <span><span style="color:var(--red)">■</span> Expenses</span>
+            </div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-header">Category Breakdown</div>
+          <div class="card-body" style="padding-top:10px" id="cat-chart"></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-header">Net Balance — Month by Month</div>
+        <div class="card-body" style="padding:8px 16px 16px">
+          <svg id="net-svg" viewBox="0 0 600 100" preserveAspectRatio="none"></svg>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-header">Recent Activity</div>
+        <div class="tbl-wrap"><table>
+          <thead><tr><th>Date</th><th>Type</th><th>Category</th><th>Notes</th><th class="tr">Amount</th></tr></thead>
+          <tbody id="recent-tbody"></tbody>
+        </table></div>
+      </div>
+    </div>
+
+    <!-- RECORDS -->
+    <div class="view" id="view-records">
+      <div class="section-title">Records <button class="btn btn-primary btn-sm ml-auto" id="new-rec-btn" onclick="openRecordModal(null)" style="display:none">+ New record</button></div>
+      <div class="filters">
+        <div class="field"><label>Type</label>
+          <select id="f-type" style="width:110px"><option value="">All</option><option value="INCOME">Income</option><option value="EXPENSE">Expense</option></select>
+        </div>
+        <div class="field"><label>Category</label><input id="f-cat" placeholder="Search…" style="width:130px"/></div>
+        <div class="field"><label>From</label><input id="f-from" type="date" style="width:135px"/></div>
+        <div class="field"><label>To</label><input id="f-to" type="date" style="width:135px"/></div>
+        <button class="btn btn-primary btn-sm" style="align-self:flex-end" onclick="loadRecords(1)">Apply</button>
+        <button class="btn btn-ghost btn-sm" style="align-self:flex-end" onclick="clearFilters()">Clear</button>
+      </div>
+      <div class="card">
+        <div class="tbl-wrap"><table>
+          <thead><tr><th>Date</th><th>Type</th><th>Category</th><th>Notes</th><th>User</th><th class="tr">Amount</th><th id="rec-actions-th"></th></tr></thead>
+          <tbody id="rec-tbody"></tbody>
+        </table></div>
+        <div class="pager" id="rec-pager" style="display:none">
+          <span class="pager-info" id="pager-info"></span>
+          <button class="pg" id="pg-prev" onclick="recPage(-1)">←</button>
+          <span id="pg-nums"></span>
+          <button class="pg" id="pg-next" onclick="recPage(1)">→</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- USERS -->
+    <div class="view" id="view-users">
+      <div class="section-title">User Management</div>
+      <div class="card">
+        <div class="tbl-wrap"><table>
+          <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Status</th><th>Joined</th><th>Actions</th></tr></thead>
+          <tbody id="users-tbody"></tbody>
+        </table></div>
+      </div>
+    </div>
+
+    <!-- SETTINGS -->
+    <div class="view" id="view-settings">
+      <div class="section-title">Settings</div>
+      <div class="grid2">
+        <div class="card">
+          <div class="card-header">Account</div>
+          <div class="card-body">
+            <div style="margin-bottom:14px"><div style="font-size:10px;color:var(--muted);margin-bottom:4px;text-transform:uppercase;letter-spacing:.8px">Name</div><div id="s-name"></div></div>
+            <div style="margin-bottom:14px"><div style="font-size:10px;color:var(--muted);margin-bottom:4px;text-transform:uppercase;letter-spacing:.8px">Email</div><div class="c-muted" id="s-email"></div></div>
+            <div style="margin-bottom:20px"><div style="font-size:10px;color:var(--muted);margin-bottom:6px;text-transform:uppercase;letter-spacing:.8px">Role</div><span class="badge" id="s-badge"></span></div>
+            <div class="divider"></div>
+            <button class="btn btn-danger" onclick="doLogout()">Sign out</button>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-header">Permissions</div>
+          <div class="card-body" id="perm-list"></div>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- RECORD MODAL -->
+<div class="modal-overlay" id="rec-modal">
+  <div class="modal">
+    <div class="modal-head">
+      <div class="modal-title" id="rec-modal-title">New Record</div>
+      <button class="modal-x" onclick="closeRecordModal()">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-grid">
+        <div class="field"><label>Amount</label><input id="m-amount" type="number" min="0" step="0.01" placeholder="0.00"/><div class="err-msg" id="m-amount-err"></div></div>
+        <div class="field"><label>Type</label><select id="m-type"><option value="INCOME">Income</option><option value="EXPENSE">Expense</option></select></div>
+        <div class="field"><label>Category</label><input id="m-cat" placeholder="e.g. Salary, Rent…"/><div class="err-msg" id="m-cat-err"></div></div>
+        <div class="field"><label>Date</label><input id="m-date" type="date"/><div class="err-msg" id="m-date-err"></div></div>
+        <div class="field form-full"><label>Notes</label><textarea id="m-notes" placeholder="Optional…"></textarea></div>
+      </div>
+      <div class="err-msg" id="m-err" style="margin-top:8px"></div>
+      <div class="btn-row">
+        <button class="btn btn-primary" id="m-save-btn" onclick="saveRecord()">Create record</button>
+        <button class="btn btn-ghost" onclick="closeRecordModal()">Cancel</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="toast-container"></div>
+
+<script>
+const API = 'http://localhost:3000/api';
+const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const CAT_COLORS = ['#38bdf8','#818cf8','#f472b6','#fb923c','#34d399','#fbbf24','#a78bfa','#f87171'];
+const fmt = new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR',maximumFractionDigits:0});
+const fmtN = v => fmt.format(v||0);
+const fmtDate = d => new Date(d).toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'});
+const fmtShort = d => new Date(d).toLocaleDateString('en-GB',{day:'2-digit',month:'short'});
+
+let STATE = { user: null, token: null, recPage: 1, editingId: null };
+
+// ── Persist ──────────────────────────────────────────────────────────────────
+try { const u = localStorage.getItem('user'); const t = localStorage.getItem('token'); if(u&&t){STATE.user=JSON.parse(u);STATE.token=t;} } catch(e){}
+
+// ── API ───────────────────────────────────────────────────────────────────────
+async function api(method, path, body) {
+  const res = await fetch(API + path, {
+    method,
+    headers: {'Content-Type':'application/json', ...(STATE.token ? {Authorization:'Bearer '+STATE.token} : {})},
+    body: body ? JSON.stringify(body) : undefined
+  });
+  const data = await res.json().catch(()=>({}));
+  if (!res.ok) throw Object.assign(new Error(data.error||'Request failed'), {errors:data.errors, status:res.status});
+  return data;
+}
+
+// ── Toast ─────────────────────────────────────────────────────────────────────
+function toast(msg, type='success') {
+  const el = document.createElement('div');
+  el.className = 'toast toast-'+type;
+  el.textContent = (type==='success'?'✓ ':'⚠ ') + msg;
+  document.getElementById('toast-container').appendChild(el);
+  setTimeout(()=>el.remove(), 3500);
+}
+
+// ── Clock ─────────────────────────────────────────────────────────────────────
+setInterval(()=>{ const el=document.getElementById('clock'); if(el) el.textContent=new Date().toLocaleTimeString('en-GB'); }, 1000);
+
+// ── Init ──────────────────────────────────────────────────────────────────────
+window.onload = () => {
+  if (STATE.user && STATE.token) {
+    showApp();
+  } else {
+    document.getElementById('login-screen').style.display = 'flex';
+    document.getElementById('l-email').focus();
+  }
+};
+
+// ── Login ─────────────────────────────────────────────────────────────────────
+function fillLogin(email, pass) {
+  document.getElementById('l-email').value = email;
+  document.getElementById('l-pass').value = pass;
+}
+
+async function doLogin() {
+  const email = document.getElementById('l-email').value.trim();
+  const pass = document.getElementById('l-pass').value;
+  const errEl = document.getElementById('l-err');
+  const btn = document.getElementById('l-btn');
+  errEl.style.display = 'none';
+  btn.disabled = true; btn.textContent = 'Signing in…';
+  try {
+    const d = await api('POST', '/auth/login', {email, password:pass});
+    STATE.token = d.token; STATE.user = d.user;
+    localStorage.setItem('token', d.token);
+    localStorage.setItem('user', JSON.stringify(d.user));
+    showApp();
+  } catch(e) {
+    errEl.textContent = '⚠ ' + e.message; errEl.style.display = 'block';
+  } finally { btn.disabled = false; btn.textContent = 'Sign in →'; }
+}
+
+document.addEventListener('keydown', e => { if(e.key==='Enter' && document.getElementById('login-screen').style.display!=='none') doLogin(); });
+
+// ── Show App ──────────────────────────────────────────────────────────────────
+function showApp() {
+  document.getElementById('login-screen').style.display = 'none';
+  document.getElementById('app').style.display = 'grid';
+  const u = STATE.user;
+  document.getElementById('hdr-name').textContent = u.name;
+  document.getElementById('hdr-badge').textContent = u.role;
+  document.getElementById('hdr-badge').className = 'badge badge-'+u.role;
+  // Hide nav items based on role
+  if (u.role === 'VIEWER') { document.getElementById('nav-dashboard').style.display='none'; document.getElementById('nav-users').style.display='none'; }
+  if (u.role === 'ANALYST') { document.getElementById('nav-users').style.display='none'; }
+  // Settings page
+  document.getElementById('s-name').textContent = u.name;
+  document.getElementById('s-email').textContent = u.email;
+  document.getElementById('s-badge').textContent = u.role;
+  document.getElementById('s-badge').className = 'badge badge-'+u.role;
+  renderPerms();
+  // Show first relevant view
+  const first = u.role==='VIEWER' ? 'records' : 'dashboard';
+  showView(first);
+}
+
+// ── Navigation ────────────────────────────────────────────────────────────────
+function showView(name) {
+  document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+  const v = document.getElementById('view-'+name);
+  const n = document.getElementById('nav-'+name);
+  if(v) v.classList.add('active');
+  if(n) n.classList.add('active');
+  if(name==='dashboard') loadDashboard();
+  if(name==='records') loadRecords(1);
+  if(name==='users') loadUsers();
+}
+
+// ── Logout ────────────────────────────────────────────────────────────────────
+function doLogout() {
+  STATE.user=null; STATE.token=null;
+  localStorage.removeItem('token'); localStorage.removeItem('user');
+  document.getElementById('app').style.display='none';
+  document.getElementById('login-screen').style.display='flex';
+}
+
+// ── Dashboard ─────────────────────────────────────────────────────────────────
+async function loadDashboard() {
+  const year = new Date().getFullYear();
+  document.getElementById('dash-year').textContent = year;
+  try {
+    const [sum, trends, cats] = await Promise.all([
+      api('GET','/dashboard/summary'),
+      api('GET',`/dashboard/trends/monthly?year=${year}`),
+      api('GET','/dashboard/categories')
+    ]);
+    renderKPIs(sum);
+    renderMonthlyChart(trends.months);
+    renderNetLine(trends.months);
+    renderCatChart(cats);
+    renderRecent(sum.recentActivity||[]);
+  } catch(e) { toast('Dashboard error: '+e.message,'error'); }
+}
+
+function renderKPIs(s) {
+  const ratio = s.totalIncome>0 ? Math.min((s.totalExpenses/s.totalIncome)*100,100) : 0;
+  const netPos = s.netBalance >= 0;
+  const items = [
+    {label:'Total Income', val:fmtN(s.totalIncome), sub:s.incomeCount+' transactions', color:'var(--green)', bar:100, bc:'var(--green)'},
+    {label:'Total Expenses', val:fmtN(s.totalExpenses), sub:s.expenseCount+' transactions', color:'var(--red)', bar:ratio, bc:'var(--red)'},
+    {label:'Net Balance', val:fmtN(s.netBalance), sub:netPos?'▲ surplus':'▼ deficit', color:netPos?'var(--green)':'var(--red)', bar:Math.abs(ratio-100), bc:netPos?'var(--blue)':'var(--orange)'},
+    {label:'Expense Ratio', val:ratio.toFixed(1)+'%', sub:'of income spent', color:'var(--orange)', bar:ratio, bc:'var(--orange)'},
+  ];
+  document.getElementById('kpi-row').innerHTML = items.map(i=>`
+    <div class="stat">
+      <div class="stat-label">${i.label}</div>
+      <div class="stat-value" style="color:${i.color}">${i.val}</div>
+      <div class="stat-sub">${i.sub}</div>
+      <div class="stat-bar"><div class="stat-bar-fill" style="width:${i.bar}%;background:${i.bc}"></div></div>
+    </div>`).join('');
+}
+
+function renderMonthlyChart(months) {
+  if(!months||!months.length) return;
+  const maxVal = Math.max(...months.map(m=>Math.max(m.income,m.expenses)),1);
+  const h = 130;
+  document.getElementById('monthly-chart').innerHTML = months.map(m=>{
+    const ih = Math.round((m.income/maxVal)*h);
+    const eh = Math.round((m.expenses/maxVal)*h);
+    return `<div class="chart-col">
+      <div class="chart-bars">
+        <div class="bar" style="height:${ih}px;background:var(--green)"></div>
+        <div class="bar" style="height:${eh}px;background:var(--red)"></div>
+      </div>
+      <div class="chart-label">${MONTHS[m.month-1]}</div>
+    </div>`;
+  }).join('');
+}
+
+function renderNetLine(months) {
+  if(!months||!months.length) return;
+  const nets = months.map(m=>m.net);
+  const minV = Math.min(...nets);
+  const maxV = Math.max(...nets);
+  const range = maxV-minV || 1;
+  const W=600,H=100,pad=10;
+  const pts = nets.map((v,i)=>{
+    const x = pad + (i/(nets.length-1))*(W-pad*2);
+    const y = H-pad - ((v-minV)/range)*(H-pad*2);
+    return `${x},${y}`;
+  }).join(' ');
+  const zero = H-pad-((0-minV)/range)*(H-pad*2);
+  document.getElementById('net-svg').innerHTML =
+    `<line x1="${pad}" y1="${Math.min(Math.max(zero,pad),H-pad)}" x2="${W-pad}" y2="${Math.min(Math.max(zero,pad),H-pad)}" stroke="var(--border)" stroke-width="1"/>
+     <polyline points="${pts}" fill="none" stroke="var(--blue)" stroke-width="2"/>
+     ${nets.map((v,i)=>{
+       const x=pad+(i/(nets.length-1))*(W-pad*2);
+       const y=H-pad-((v-minV)/range)*(H-pad*2);
+       return `<circle cx="${x}" cy="${y}" r="3" fill="var(--blue)"/>`;
+     }).join('')}`;
+}
+
+function renderCatChart(cats) {
+  const top = cats.slice(0,8);
+  document.getElementById('cat-chart').innerHTML = top.length===0 ? '<div class="c-muted" style="font-size:12px">No data</div>' :
+    top.map((c,i)=>`
+      <div class="cat-row">
+        <div class="cat-top"><span style="color:${CAT_COLORS[i%CAT_COLORS.length]}">${c.category}</span><span class="c-muted">${c.percentage}%</span></div>
+        <div class="cat-track"><div class="cat-fill" style="width:${c.percentage}%;background:${CAT_COLORS[i%CAT_COLORS.length]}"></div></div>
+      </div>`).join('');
+}
+
+function renderRecent(rows) {
+  document.getElementById('recent-tbody').innerHTML = rows.length===0 ? '<tr><td colspan="5" class="empty">No activity</td></tr>' :
+    rows.map(r=>`<tr>
+      <td class="c-muted">${fmtShort(r.date)}</td>
+      <td><span class="pill pill-${r.type}">${r.type}</span></td>
+      <td>${r.category}</td>
+      <td class="c-muted" style="max-width:180px;overflow:hidden;text-overflow:ellipsis">${r.notes||'—'}</td>
+      <td class="tr ${r.type==='INCOME'?'c-green':'c-red'}">${r.type==='INCOME'?'+':'-'}${fmtN(r.amount)}</td>
+    </tr>`).join('');
+}
+
+// ── Records ───────────────────────────────────────────────────────────────────
+async function loadRecords(page) {
+  STATE.recPage = page;
+  const u = STATE.user;
+  const canWrite = ['ANALYST','ADMIN'].includes(u.role);
+  const canDel = u.role==='ADMIN';
+  document.getElementById('new-rec-btn').style.display = canWrite ? 'inline-flex' : 'none';
+  document.getElementById('rec-actions-th').textContent = (canWrite||canDel) ? '' : '';
+
+  const q = new URLSearchParams({page, limit:20});
+  const type=document.getElementById('f-type').value;
+  const cat=document.getElementById('f-cat').value;
+  const from=document.getElementById('f-from').value;
+  const to=document.getElementById('f-to').value;
+  if(type) q.set('type',type);
+  if(cat) q.set('category',cat);
+  if(from) q.set('from',from);
+  if(to) q.set('to',to);
+
+  try {
+    const d = await api('GET','/records?'+q);
+    const tbody = document.getElementById('rec-tbody');
+    tbody.innerHTML = d.data.length===0 ? '<tr><td colspan="7"><div class="empty">No records found</div></td></tr>' :
+      d.data.map(r=>`<tr>
+        <td class="c-muted">${fmtDate(r.date)}</td>
+        <td><span class="pill pill-${r.type}">${r.type}</span></td>
+        <td>${r.category}</td>
+        <td class="c-muted" style="max-width:180px;overflow:hidden;text-overflow:ellipsis">${r.notes||'—'}</td>
+        <td class="c-muted">${r.user?.name||'—'}</td>
+        <td class="tr ${r.type==='INCOME'?'c-green':'c-red'}">${r.type==='INCOME'?'+':'-'}${fmtN(r.amount)}</td>
+        <td><div style="display:flex;gap:4px;justify-content:flex-end">
+          ${canWrite&&(r.userId===u.id||u.role==='ADMIN') ? `<button class="btn btn-ghost btn-sm" onclick="openRecordModal(${JSON.stringify(r).replace(/"/g,'&quot;')})">Edit</button>` : ''}
+          ${canDel ? `<button class="btn btn-danger btn-sm" onclick="deleteRecord('${r.id}')">Del</button>` : ''}
+        </div></td>
+      </tr>`).join('');
+
+    // Pagination
+    const pager = document.getElementById('rec-pager');
+    if(d.meta.pages>1) {
+      pager.style.display='flex';
+      document.getElementById('pager-info').textContent = d.meta.total+' records · page '+page+' of '+d.meta.pages;
+      document.getElementById('pg-prev').disabled = page===1;
+      document.getElementById('pg-next').disabled = page===d.meta.pages;
+      document.getElementById('pg-nums').innerHTML = Array.from({length:Math.min(d.meta.pages,7)},(_,i)=>i+1)
+        .map(p=>`<button class="pg${p===page?' active':''}" onclick="loadRecords(${p})">${p}</button>`).join('');
+    } else { pager.style.display='none'; }
+  } catch(e) { toast(e.message,'error'); }
+}
+
+function recPage(dir) { loadRecords(STATE.recPage+dir); }
+function clearFilters() {
+  ['f-type','f-cat','f-from','f-to'].forEach(id=>{ const el=document.getElementById(id); if(el.tagName==='SELECT') el.value=''; else el.value=''; });
+  loadRecords(1);
+}
+
+// ── Record Modal ──────────────────────────────────────────────────────────────
+function openRecordModal(record) {
+  STATE.editingId = record ? record.id : null;
+  document.getElementById('rec-modal-title').textContent = record ? 'Edit Record' : 'New Record';
+  document.getElementById('m-save-btn').textContent = record ? 'Save changes' : 'Create record';
+  document.getElementById('m-amount').value = record ? record.amount : '';
+  document.getElementById('m-type').value = record ? record.type : 'INCOME';
+  document.getElementById('m-cat').value = record ? record.category : '';
+  document.getElementById('m-date').value = record ? record.date.slice(0,10) : new Date().toISOString().slice(0,10);
+  document.getElementById('m-notes').value = record ? (record.notes||'') : '';
+  ['m-amount-err','m-cat-err','m-date-err','m-err'].forEach(id=>document.getElementById(id).textContent='');
+  document.getElementById('rec-modal').classList.add('open');
+}
+
+function closeRecordModal() { document.getElementById('rec-modal').classList.remove('open'); }
+
+async function saveRecord() {
+  const amount = parseFloat(document.getElementById('m-amount').value);
+  const cat = document.getElementById('m-cat').value.trim();
+  const date = document.getElementById('m-date').value;
+  let valid = true;
+  if(!amount||amount<=0){ document.getElementById('m-amount-err').textContent='Enter a positive number'; valid=false; } else document.getElementById('m-amount-err').textContent='';
+  if(!cat){ document.getElementById('m-cat-err').textContent='Required'; valid=false; } else document.getElementById('m-cat-err').textContent='';
+  if(!date){ document.getElementById('m-date-err').textContent='Required'; valid=false; } else document.getElementById('m-date-err').textContent='';
+  if(!valid) return;
+  const body = { amount, type:document.getElementById('m-type').value, category:cat, date, notes:document.getElementById('m-notes').value };
+  const btn = document.getElementById('m-save-btn');
+  btn.disabled=true; btn.textContent='Saving…';
+  try {
+    if(STATE.editingId) await api('PATCH','/records/'+STATE.editingId, body);
+    else await api('POST','/records',body);
+    closeRecordModal();
+    toast(STATE.editingId?'Record updated':'Record created');
+    loadRecords(STATE.recPage);
+  } catch(e) { document.getElementById('m-err').textContent='⚠ '+e.message; }
+  finally { btn.disabled=false; btn.textContent=STATE.editingId?'Save changes':'Create record'; }
+}
+
+async function deleteRecord(id) {
+  if(!confirm('Delete this record?')) return;
+  try { await api('DELETE','/records/'+id); toast('Deleted'); loadRecords(STATE.recPage); }
+  catch(e) { toast(e.message,'error'); }
+}
+
+// ── Users ─────────────────────────────────────────────────────────────────────
+async function loadUsers() {
+  try {
+    const d = await api('GET','/users');
+    document.getElementById('users-tbody').innerHTML = d.data.map(u=>`<tr>
+      <td style="font-weight:500">${u.name}${u.id===STATE.user.id?' <span style="color:var(--muted);font-size:10px">(you)</span>':''}</td>
+      <td class="c-muted">${u.email}</td>
+      <td>
+        <select onchange="changeRole('${u.id}',this.value)" ${u.id===STATE.user.id?'disabled':''} style="width:105px;padding:3px 7px;font-size:11px">
+          <option ${u.role==='VIEWER'?'selected':''} value="VIEWER">VIEWER</option>
+          <option ${u.role==='ANALYST'?'selected':''} value="ANALYST">ANALYST</option>
+          <option ${u.role==='ADMIN'?'selected':''} value="ADMIN">ADMIN</option>
+        </select>
+      </td>
+      <td><span style="font-size:11px;color:${u.isActive?'var(--green)':'var(--red)'}">${u.isActive?'● Active':'○ Inactive'}</span></td>
+      <td class="c-muted">${fmtDate(u.createdAt)}</td>
+      <td><button class="btn btn-sm ${u.isActive?'btn-danger':'btn-ghost'}" onclick="toggleUser('${u.id}',${u.isActive})" ${u.id===STATE.user.id?'disabled':''}>${u.isActive?'Deactivate':'Activate'}</button></td>
+    </tr>`).join('');
+  } catch(e) { toast(e.message,'error'); }
+}
+
+async function changeRole(id, role) {
+  try { await api('PATCH','/users/'+id,{role}); toast('Role updated'); }
+  catch(e) { toast(e.message,'error'); loadUsers(); }
+}
+
+async function toggleUser(id, isActive) {
+  try { await api('PATCH','/users/'+id,{isActive:!isActive}); toast(isActive?'Deactivated':'Activated'); loadUsers(); }
+  catch(e) { toast(e.message,'error'); }
+}
+
+// ── Settings ──────────────────────────────────────────────────────────────────
+function renderPerms() {
+  const u = STATE.user;
+  const perms = [
+    ['View records', true],
+    ['Create records', ['ANALYST','ADMIN'].includes(u.role)],
+    ['Edit own records', ['ANALYST','ADMIN'].includes(u.role)],
+    ['Edit any record', u.role==='ADMIN'],
+    ['Delete records', u.role==='ADMIN'],
+    ['View analytics', ['ANALYST','ADMIN'].includes(u.role)],
+    ['Manage users', u.role==='ADMIN'],
+  ];
+  document.getElementById('perm-list').innerHTML = perms.map(([l,ok])=>
+    `<div class="perm-row"><span>${l}</span><span style="color:${ok?'var(--green)':'var(--red)'};font-weight:500">${ok?'✓':'✗'}</span></div>`
+  ).join('') + `<div class="divider"></div><div style="font-size:10px;color:var(--muted);margin-bottom:4px;text-transform:uppercase;letter-spacing:.8px">API Base</div><code style="font-size:11px;color:var(--blue)">${API}</code>`;
+}
+
+// ── Close modal on overlay click ──────────────────────────────────────────────
+document.getElementById('rec-modal').addEventListener('click', function(e){ if(e.target===this) closeRecordModal(); });
+</script>
+</body>
+</html>

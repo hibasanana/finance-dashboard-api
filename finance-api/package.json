@@ -1,0 +1,28 @@
+{
+  "name": "finance-api",
+  "version": "1.0.0",
+  "description": "Finance dashboard backend with RBAC",
+  "main": "src/app.js",
+  "scripts": {
+    "dev": "nodemon src/app.js",
+    "start": "node src/app.js",
+    "db:setup": "npx prisma migrate dev --name init && node prisma/seed.js",
+    "db:seed": "node prisma/seed.js",
+    "test": "jest --runInBand --forceExit"
+  },
+  "dependencies": {
+    "@prisma/client": "^5.10.0",
+    "bcryptjs": "^2.4.3",
+    "cors": "^2.8.6",
+    "dotenv": "^17.4.1",
+    "express": "^4.18.3",
+    "jsonwebtoken": "^9.0.2",
+    "prisma": "^5.10.0",
+    "zod": "^3.22.4"
+  },
+  "devDependencies": {
+    "jest": "^29.7.0",
+    "nodemon": "^3.1.0",
+    "supertest": "^6.3.4"
+  }
+}
